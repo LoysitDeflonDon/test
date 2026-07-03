@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тест на внимательность</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: #0e1621;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background: #17212b;
+            padding: 40px 30px;
+            border-radius: 16px;
+            color: white;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 { font-size: 24px; margin-bottom: 10px; color: #fff; }
+        .sub { color: #888; font-size: 14px; margin-bottom: 25px; }
+        .question {
+            background: #242f3d;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        .question p { font-weight: bold; margin-bottom: 12px; }
+        .option {
+            display: block;
+            width: 100%;
+            padding: 12px 16px;
+            margin: 6px 0;
+            background: #1e2936;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            color: #ddd;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.2s;
+            text-align: left;
+        }
+        .option:hover { background: #2b3a4a; border-color: #2b5278; }
+        .option.correct { border-color: #00ff88; background: #1a3a2a; }
+        .option.wrong { border-color: #ff4444; background: #3a1a1a; }
+        .btn {
+            background: #2b5278;
+            color: white;
+            border: none;
+            padding: 14px 30px;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-top: 15px;
+            width: 100%;
+            transition: 0.2s;
+        }
+        .btn:hover { background: #3b6a8f; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .result { margin-top: 20px; font-size: 18px; font-weight: bold; }
+        .hidden { display: none; }
+
+        /* ===== СКРИМЕР ===== */
+        #scary-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: black;
+            z-index: 99999;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        #scary-overlay img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        #scary-overlay.show {
+            display: flex;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="quiz">
+    <h1>Тест на внимательность</h1>
+    <p class="sub">Ответь на 5 вопросов и проверь свою реакцию</p>
+
+    <div id="question-block">
+        <div class="question" id="q-container">
+            <p id="q-text">Загрузка...</p>
+            <div id="q-options"></div>
+        </div>
+        <button class="btn" id="next-btn" disabled>Далее</button>
+    </div>
+
+    <div id="result-block" class="hidden">
+        <div class="result" id="result-text"></div>
+        <button class="btn" id="retry-btn" style="margin-top:15px;">Пройти заново</button>
+    </div>
+</div>
+
+<!-- ===== СКРИМЕР (ОВЕРЛЕЙ) ===== -->
+<div id="scary-overlay">
+    <img id="scary-img" src="https://i.imgur.com/8xPpV6B.jpg" alt="">
+</div>
+
+<script>
+// ===== ВСТАВЬ СВОИ URL =====
+const SCARY_IMAGE = "https://i.imgflip.com/6ob9rq.jpg";   // Ссылка на страшную картинку
+const SCARY_SOUND = "https://ru.hitmoz.org/song/76290123"; // Ссылка на звук
+
+// ===== ВОПРОСЫ (можешь менять) =====
+const questions = [
+    {
+        question: "Какой цвет у неба в ясный день?",
+        options: ["Красный", "Синий", "Зеленый", "Желтый"],
+        correct: 1
+    },
+    {
+        question: "Сколько дней в неделе?",
+        options: ["5", "6", "7", "8"],
+        correct: 2
+    },
+    {
+        question: "Какая планета самая близкая к Солнцу?",
+        options: ["Венера", "Марс", "Меркурий", "Земля"],
+        correct: 2
+    },
+    {
+        question: "Сколько будет 2 + 2 * 2?",
+        options: ["6", "8", "4", "10"],
+        correct: 0
+    },
+    {
+        question: "Какой язык программирования используется для веб-страниц?",
+        options: ["Python", "Java", "HTML", "C++"],
+        correct: 2
+    }
+];
+
+let currentQuestion = 0;
+let correctCount = 0;
+let answered = false;
+
+const qText = document.getElementById('q-text');
+const qOptions = document.getElementById('q-options');
+const nextBtn = document.getElementById('next-btn');
+const resultBlock = document.getElementById('result-block');
+const questionBlock = document.getElementById('question-block');
+const resultText = document.getElementById('result-text');
+const retryBtn = document.getElementById('retry-btn');
+const scaryOverlay = document.getElementById('scary-overlay');
+const scaryImg = document.getElementById('scary-img');
+
+// Устанавливаем картинку
+scaryImg.src = SCARY_IMAGE;
+
+function loadQuestion(index) {
+    const q = questions[index];
+    qText.textContent = q.question;
+    qOptions.innerHTML = '';
+    q.options.forEach((opt, i) => {
+        const btn = document.createElement('div');
+        btn.className = 'option';
+        btn.textContent = opt;
+        btn.dataset.index = i;
+        btn.onclick = () => selectOption(i);
+        qOptions.appendChild(btn);
+    });
+    answered = false;
+    nextBtn.disabled = true;
+    document.querySelectorAll('.option').forEach(el => {
+        el.classList.remove('correct', 'wrong');
+    });
+}
+
+function selectOption(index) {
+    if (answered) return;
+    answered = true;
+    const q = questions[currentQuestion];
+    const options = document.querySelectorAll('.option');
+    options.forEach((el, i) => {
+        if (i === q.correct) el.classList.add('correct');
+        else if (i === index && i !== q.correct) el.classList.add('wrong');
+        el.style.cursor = 'default';
+    });
+    if (index === q.correct) correctCount++;
+    nextBtn.disabled = false;
+}
+
+function showResult() {
+    questionBlock.classList.add('hidden');
+    resultBlock.classList.remove('hidden');
+    resultText.textContent = `Ты ответил правильно на ${correctCount} из ${questions.length}`;
+    if (correctCount === questions.length) {
+        resultText.innerHTML = `🎉 Ты ответил на все вопросы! 🎉<br><br>Итог: ${correctCount} из ${questions.length}`;
+        // ===== ЗАПУСК СКРИМЕРА =====
+        setTimeout(() => {
+            triggerScary();
+        }, 1500);
+    } else {
+        resultText.innerHTML = `😅 Ошибок: ${questions.length - correctCount}<br><br>Попробуй ещё раз!`;
+    }
+}
+
+function triggerScary() {
+    const overlay = document.getElementById('scary-overlay');
+    overlay.classList.add('show');
+    // Звук
+    const audio = new Audio(SCARY_SOUND);
+    audio.volume = 1;
+    audio.play().catch(() => {});
+    // Вибрация (если телефон)
+    if (navigator.vibrate) {
+        navigator.vibrate(1000);
+    }
+    // Нажатие на экран — скрывает скример (чтобы не зависло)
+    overlay.onclick = function() {
+        overlay.classList.remove('show');
+        audio.pause();
+        audio.currentTime = 0;
+    };
+}
+
+// ===== КНОПКИ =====
+nextBtn.addEventListener('click', () => {
+    currentQuestion++;
+    if (currentQuestion < questions.length) {
+        loadQuestion(currentQuestion);
+    } else {
+        showResult();
+    }
+});
+
+retryBtn.addEventListener('click', () => {
+    currentQuestion = 0;
+    correctCount = 0;
+    questionBlock.classList.remove('hidden');
+    resultBlock.classList.add('hidden');
+    loadQuestion(0);
+});
+
+// ===== СТАРТ =====
+loadQuestion(0);
+</script>
+
+</body>
+</html>
